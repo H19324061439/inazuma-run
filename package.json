@@ -1,0 +1,13 @@
+{
+  "name": "inazuma-run",
+  "version": "1.0.0",
+  "private": true,
+  "description": "稻妻·烟火疾行：游戏 + 账号 + 排行榜（零依赖，Node 内置 SQLite）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

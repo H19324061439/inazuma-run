@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: inazuma-run
+    runtime: node
+    plan: free
+    buildCommand: "node -v"
+    startCommand: node server.js
+    healthCheckPath: /api/leaderboard?type=speed

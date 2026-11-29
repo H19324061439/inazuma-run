@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1a1230" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>稻妻 · 烟火疾行</title>
+<style>
+  :root{
+    --ink:#140f24;
+    --panel:rgba(20,15,36,.78);
+    --line:rgba(230,194,122,.28);
+    --gold:#e8c987;
+    --gold-2:#f7e3b6;
+    --violet:#9b7bff;
+    --ember:#ff8a5c;
+    --text:#f3ecdf;
+    --dim:rgba(243,236,223,.58);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:#1a1230}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:var(--text);
+    user-select:none;
+    touch-action:none;
+    overscroll-behavior:none;
+  }
+  #webgl{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none}
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:
+      radial-gradient(120% 80% at 50% 45%, transparent 40%, rgba(10,6,20,.55) 100%),
+      linear-gradient(180deg, rgba(12,7,24,.5) 0%, transparent 22%, transparent 76%, rgba(12,7,24,.62) 100%);
+  }
+  .screen{
+    position:fixed;inset:0;z-index:10;
+    display:flex;flex-direction:column;
+    padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+    opacity:0;pointer-events:none;transition:opacity .4s ease;
+  }
+  .screen.show{opacity:1;pointer-events:auto}
+  .serif{font-family:"Noto Serif SC","Songti SC","STSong",serif}
+
+  /* ============ 标题 ============ */
+  #menu{justify-content:space-between}
+  .menu-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .logo-sub{
+    font-size:10px;letter-spacing:.42em;color:var(--gold);
+    opacity:.85;margin-bottom:8px;text-transform:uppercase;
+  }
+  .logo h1{
+    margin:0;font-size:clamp(30px,8vw,52px);line-height:1.05;font-weight:600;
+    letter-spacing:.06em;
+    background:linear-gradient(180deg,#fff6e2 6%,var(--gold) 52%,#b98a44 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 16px rgba(232,201,135,.28));
+  }
+  .logo h1 span{opacity:.65;margin:0 .06em}
+  .logo-tag{
+    margin-top:10px;font-size:11px;letter-spacing:.24em;color:var(--dim);
+  }
+  .logo-rule{
+    width:54px;height:1px;margin-top:14px;
+    background:linear-gradient(90deg,var(--gold),transparent);
+  }
+  .best-chip{
+    display:flex;align-items:center;gap:8px;white-space:nowrap;
+    padding:8px 12px;border:1px solid var(--line);border-radius:999px;
+    background:var(--panel);backdrop-filter:blur(10px);
+    font-size:11px;letter-spacing:.16em;color:var(--dim);
+  }
+  .best-chip b{color:var(--gold-2);font-size:14px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+  .menu-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .board-btn{
+    display:flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:11px;letter-spacing:.18em;color:var(--gold-2);
+    background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);
+    transition:transform .16s,border-color .16s;
+  }
+  .board-btn:active{transform:scale(.96);border-color:rgba(232,201,135,.6)}
+  .board-list{margin:16px 0 0;display:flex;flex-direction:column;gap:6px}
+  .board-row{
+    display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05);
+    font-size:12px;letter-spacing:.06em;
+  }
+  .board-row .rank{width:22px;flex:0 0 22px;color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+  .board-row .sc{margin-left:auto;font-weight:600;color:var(--gold-2);font-variant-numeric:tabular-nums}
+  .board-row .ds{font-size:10px;color:var(--dim);width:56px;text-align:right;letter-spacing:.06em}
+  .board-empty{font-size:11px;color:var(--dim);letter-spacing:.12em;padding:18px 0}
+
+  .menu-bottom{display:flex;flex-direction:column;gap:14px;align-items:center;width:100%}
+
+  .primary{
+    width:100%;max-width:520px;padding:15px 18px;border:none;border-radius:14px;cursor:pointer;
+    font-family:inherit;font-size:16px;font-weight:700;letter-spacing:.28em;
+    color:#2a1a10;background:linear-gradient(180deg,#ffe9bd,#e8c987 52%,#cfa25f);
+    box-shadow:0 10px 26px rgba(232,201,135,.22),inset 0 1px 0 rgba(255,255,255,.65);
+    transition:transform .16s ease,filter .16s;
+  }
+  .primary:active{transform:scale(.98);filter:brightness(.96)}
+  .hint-row{
+    font-size:10.5px;letter-spacing:.2em;color:var(--dim);
+    display:flex;gap:14px;flex-wrap:wrap;justify-content:center;
+  }
+  .hint-row b{color:var(--gold);font-weight:600}
+
+  .menu-foot{
+    display:flex;align-items:center;justify-content:space-between;
+    width:100%;max-width:520px;margin-top:-4px;
+    font-size:9px;letter-spacing:.16em;color:rgba(243,236,223,.32);
+  }
+  .credit-link{
+    border:0;border-bottom:1px solid rgba(232,201,135,.24);background:none;
+    padding:3px 0;font-family:inherit;cursor:pointer;
+    font-size:9px;letter-spacing:.16em;color:rgba(232,201,135,.62);
+    transition:color .2s,border-color .2s;
+  }
+  .credit-link:hover{color:var(--gold-2);border-color:rgba(232,201,135,.55)}
+  .credit-link:active{color:var(--gold-2)}
+
+  .credit-list{margin:16px 0 0;display:flex;flex-direction:column;gap:1px}
+  .credit-row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:9px 12px;border-radius:9px;background:rgba(255,255,255,.04);
+    font-size:11px;letter-spacing:.08em;
+  }
+  .credit-row span{color:var(--dim);flex:0 0 auto;font-size:10px;letter-spacing:.14em}
+  .credit-row b{font-weight:600;color:var(--text);text-align:right}
+  .credit-row a{
+    color:var(--gold-2);text-decoration:none;text-align:right;
+    border-bottom:1px solid rgba(232,201,135,.4);
+  }
+  .credit-note{
+    margin:14px 2px 0;font-size:10px;line-height:1.75;letter-spacing:.05em;
+    color:rgba(243,236,223,.5);text-align:left;
+  }
+
+  /* ============ HUD ============ */
+  #hud{justify-content:flex-start;pointer-events:none}
+  #hud .hud-top{display:flex;align-items:center;gap:10px;pointer-events:none}
+  .stat{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 14px;border-radius:999px;
+    background:rgba(18,12,32,.62);border:1px solid rgba(255,255,255,.09);
+    backdrop-filter:blur(8px);
+  }
+  .stat .coin-dot{
+    width:15px;height:15px;border-radius:50%;
+    background:radial-gradient(circle at 34% 28%,#fff7d2,#ffcf5c 46%,#b8862a);
+    box-shadow:0 0 11px rgba(255,203,86,.75);
+    border:1px solid rgba(255,238,176,.9);
+  }
+  .stat b{
+    font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.03em;font-weight:600;
+  }
+  .stat.dist{margin-left:auto}
+  .stat.dist span{font-size:11px;color:var(--dim);letter-spacing:.1em}
+  .icon-btn{
+    pointer-events:auto;width:38px;height:38px;border-radius:50%;
+    background:rgba(18,12,32,.62);border:1px solid rgba(255,255,255,.12);
+    color:var(--text);font-size:13px;letter-spacing:-1px;
+    display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);
+    font-family:inherit;
+  }
+  .icon-btn:active{transform:scale(.94)}
+  #btnSound{position:fixed;right:calc(20px + env(safe-area-inset-right));top:calc(104px + env(safe-area-inset-top));z-index:12;pointer-events:auto}
+
+  .power-wrap{
+    position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    width:min(280px,64vw);z-index:9;opacity:0;transition:opacity .25s;pointer-events:none;
+  }
+  .power-wrap.show{opacity:1}
+  .power-label{
+    display:flex;justify-content:space-between;font-size:10px;letter-spacing:.22em;
+    color:var(--gold-2);margin-bottom:6px;text-shadow:0 1px 8px rgba(0,0,0,.6);
+  }
+  .power-track{height:5px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+  .power-fill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ffb36b,#ff7a4a,#c07bff);box-shadow:0 0 12px rgba(255,140,90,.8)}
+
+  .swipe-hint{
+    position:fixed;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));
+    text-align:center;font-size:11px;letter-spacing:.24em;color:rgba(255,255,255,.72);
+    text-shadow:0 2px 10px rgba(0,0,0,.8);z-index:8;opacity:0;transition:opacity .6s;
+    pointer-events:none;
+  }
+  .swipe-hint.show{opacity:1}
+  .swipe-hint .keys{display:block;margin-top:8px;font-size:10px;letter-spacing:.14em;color:rgba(255,255,255,.42)}
+
+  /* ============ 追击警告 / 吸铁石 / 水印 ============ */
+  .alert{
+    position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translate(-50%,-8px);
+    padding:9px 18px;border-radius:999px;z-index:14;pointer-events:none;white-space:nowrap;
+    background:rgba(122,26,34,.84);border:1px solid rgba(255,122,108,.55);
+    color:#ffe9e4;font-size:12px;letter-spacing:.2em;
+    opacity:0;transition:opacity .25s ease,transform .25s ease;
+    box-shadow:0 8px 26px rgba(0,0,0,.45);
+  }
+  .alert.show{opacity:1;transform:translate(-50%,0)}
+  .magnet-chip{
+    position:fixed;left:calc(20px + env(safe-area-inset-left));top:calc(64px + env(safe-area-inset-top));
+    z-index:9;display:flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;
+    background:rgba(18,38,58,.72);border:1px solid rgba(127,208,255,.45);
+    color:#cfeeff;font-size:10.5px;letter-spacing:.18em;
+    opacity:0;transition:opacity .25s;pointer-events:none;backdrop-filter:blur(8px);
+  }
+  .magnet-chip.show{opacity:1}
+  .magnet-chip b{font-size:12px;font-variant-numeric:tabular-nums;color:#eafaff}
+  .watermark{
+    position:fixed;right:calc(14px + env(safe-area-inset-right));
+    bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;
+    font-family:"Noto Serif SC","Songti SC",serif;
+    font-size:9px;letter-spacing:.32em;color:rgba(243,236,223,.15);
+    transform:rotate(-3deg);
+  }
+
+  /* ============ 失败 / 暂停 ============ */
+  .modal{
+    position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    padding:24px;opacity:0;pointer-events:none;transition:opacity .35s ease;
+    background:radial-gradient(90% 70% at 50% 40%,rgba(30,18,52,.45),rgba(8,5,16,.78));
+    backdrop-filter:blur(3px);
+  }
+  .modal.show{opacity:1;pointer-events:auto}
+  .panel{
+    width:100%;max-width:400px;padding:24px 22px 20px;border-radius:20px;
+    background:linear-gradient(180deg,rgba(30,22,50,.95),rgba(16,11,28,.96));
+    border:1px solid rgba(232,201,135,.26);
+    box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);
+    text-align:center;position:relative;
+    transform:translateY(12px);transition:transform .38s cubic-bezier(.2,.8,.3,1);
+  }
+  .modal.show .panel{transform:translateY(0)}
+  .panel::before{
+    content:"";position:absolute;left:50%;top:-1px;transform:translateX(-50%);
+    width:90px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  }
+  .panel-kicker{font-size:10px;letter-spacing:.4em;color:var(--gold);opacity:.85}
+  .panel h2{margin:10px 0 4px;font-size:22px;letter-spacing:.14em;font-weight:600}
+  .panel .reason{font-size:11.5px;color:var(--dim);letter-spacing:.1em;min-height:16px}
+  .result-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 6px;
+  }
+  .result-grid div{
+    padding:11px 6px;border-radius:12px;background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .result-grid span{display:block;font-size:9.5px;letter-spacing:.22em;color:var(--dim);margin-bottom:6px}
+  .result-grid b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .result-grid div.score b{color:var(--gold-2)}
+  .record-line{
+    height:18px;font-size:10px;letter-spacing:.26em;color:var(--gold);
+    opacity:0;transition:opacity .3s;margin-top:2px;white-space:nowrap;
+  }
+  .record-line.show{opacity:1}
+  .panel-actions{display:flex;gap:10px;margin-top:16px}
+  .btn-ghost{
+    flex:1;padding:13px 10px;border-radius:12px;cursor:pointer;font-family:inherit;
+    font-size:13px;letter-spacing:.18em;color:var(--text);
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+    transition:transform .15s,background .15s;
+  }
+  .btn-ghost:active{transform:scale(.98);background:rgba(255,255,255,.1)}
+  .btn-solid{
+    flex:1.15;padding:13px 10px;border-radius:12px;cursor:pointer;font-family:inherit;
+    font-size:13px;font-weight:700;letter-spacing:.18em;color:#2a1a10;
+    background:linear-gradient(180deg,#ffe9bd,#e8c987 52%,#cfa25f);border:none;
+    box-shadow:0 8px 20px rgba(232,201,135,.2);
+  }
+  .btn-solid:active{transform:scale(.98)}
+
+  #loading{
+    position:fixed;inset:0;z-index:40;background:radial-gradient(80% 62% at 50% 38%,#1b1330,#0d0919 72%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    transition:opacity .5s ease;
+  }
+  #loading.hide{opacity:0;pointer-events:none}
+  #loading .l-title{font-size:13px;letter-spacing:.5em;color:var(--gold);opacity:.85}
+  #loading .l-sub{font-size:10px;letter-spacing:.26em;color:rgba(243,236,223,.45)}
+  /* 等待界面：升空 → 炸开 → 余烬 */
+  .l-stage{position:relative;width:190px;height:152px}
+  .l-rocket{
+    position:absolute;left:50%;bottom:12px;width:2px;height:30px;margin-left:-1px;border-radius:2px;
+    background:linear-gradient(180deg,rgba(255,247,219,.95),rgba(255,150,90,0));
+    box-shadow:0 0 12px rgba(255,176,96,.85);opacity:0;
+    animation:lRocket 2.8s infinite;
+  }
+  .l-core{
+    position:absolute;left:50%;top:32%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,240,200,.92),rgba(255,140,96,0) 68%);
+    opacity:0;animation:lCore 2.8s infinite;
+  }
+  .l-burst{position:absolute;left:50%;top:32%;width:0;height:0;opacity:0;animation:lBurst 2.8s infinite}
+  .l-burst i{
+    position:absolute;left:-1px;bottom:0;width:2px;height:54px;border-radius:2px;transform-origin:50% 100%;
+    background:linear-gradient(180deg,rgba(255,240,186,.95),rgba(255,132,88,.05));
+    transform:rotate(var(--a));
+  }
+  .l-burst i:nth-child(even){height:35px;background:linear-gradient(180deg,rgba(255,186,214,.9),rgba(255,120,140,.04))}
+  .l-burst i:nth-child(3n){height:44px;background:linear-gradient(180deg,rgba(190,220,255,.85),rgba(120,150,255,.04))}
+  @keyframes lRocket{
+    0%{transform:translateY(46px) scaleY(.35);opacity:0}
+    10%{opacity:1}
+    36%{transform:translateY(-16px) scaleY(1);opacity:1}
+    40%,100%{transform:translateY(-24px) scaleY(.4);opacity:0}
+  }
+  @keyframes lBurst{
+    0%,36%{opacity:0;transform:scale(.28)}
+    43%{opacity:1;transform:scale(.86)}
+    60%{opacity:.92;transform:scale(1)}
+    86%,100%{opacity:0;transform:scale(1.12)}
+  }
+  @keyframes lCore{
+    0%,36%{opacity:0;transform:scale(.4)}
+    44%{opacity:1;transform:scale(1)}
+    72%,100%{opacity:0;transform:scale(1.15)}
+  }
+  .l-bar{width:140px;height:2px;background:rgba(255,255,255,.12);overflow:hidden;border-radius:2px}
+  .l-bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:load 1.2s infinite ease-in-out}
+  @keyframes load{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+
+  #flash{position:fixed;inset:0;z-index:15;pointer-events:none;background:radial-gradient(circle,rgba(255,110,90,.34),rgba(255,70,60,.06) 55%,transparent 75%);opacity:0;transition:opacity .45s ease}
+  #flash.on{opacity:1;transition:opacity .06s}
+
+  .fade-mask{position:fixed;inset:0;z-index:30;background:#0d0819;opacity:0;pointer-events:none;transition:opacity .32s ease}
+  .fade-mask.on{opacity:1;pointer-events:auto}
+
+  @media (min-width:760px){
+    #menu{padding-left:6vw;padding-right:6vw}
+    .logo h1{font-size:56px}
+    .primary{max-width:560px}
+    .menu-foot{max-width:560px}
+  }
+  @media (max-height:560px){
+    .logo h1{font-size:30px}
+    .logo-tag{display:none}
+    .primary{padding:12px}
+    .hint-row{display:none}
+  }
+/* 账号 / 资料 / 在线榜单 */
+.acc-btn{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(232,201,135,.32);background:rgba(30,24,48,.55);color:var(--gold-2);font-size:12px;cursor:pointer;letter-spacing:.08em;max-width:150px}
+.acc-btn:active{transform:scale(.96)}
+.acc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-size:13px;font-weight:600;flex:0 0 26px;box-shadow:0 0 0 1px rgba(255,255,255,.18) inset;font-family:'Noto Serif SC',serif}
+.acc-btn .av{width:22px;height:22px;font-size:11px;flex-basis:22px}
+.board-tabs{display:flex;gap:8px;margin:4px 0 12px}
+.board-tabs button{flex:1;padding:7px 0;border-radius:8px;border:1px solid rgba(232,201,135,.22);background:rgba(255,255,255,.04);color:var(--dim);font-size:12px;cursor:pointer;letter-spacing:.04em}
+.board-tabs button.on{background:rgba(232,201,135,.16);color:var(--gold-2);border-color:rgba(232,201,135,.5)}
+.board-row{gap:8px}
+.board-row.mine{background:rgba(232,201,135,.1);border-radius:8px}
+.board-row .bname{flex:1;min-width:0;font-size:12px;color:#efe6da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-row .bname i{font-style:normal;font-size:10px;color:var(--gold);margin-left:4px}
+.board-row .rank.r1{color:#ffd75e}.board-row .rank.r2{color:#d8dde8}.board-row .rank.r3{color:#e0a06a}
+.board-row .sc{font-size:13px}
+.board-row .ds{width:74px}
+.form{display:flex;flex-direction:column;gap:10px;margin:12px 0 4px}
+.form input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid rgba(232,201,135,.25);background:rgba(12,10,24,.55);color:#f3ead9;font-size:15px;outline:none;letter-spacing:.04em}
+.form input:focus{border-color:rgba(232,201,135,.7)}
+.form-msg{min-height:18px;font-size:12px;color:#ff9a8a;margin:4px 0 6px}
+.prof-phone{font-size:12px;color:var(--dim);letter-spacing:.1em;margin-bottom:10px}
+.prof-stats{font-size:12px;color:var(--dim);line-height:1.8;margin:8px 0 2px}
+.avatar-pick{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px}
+.avatar-pick .av.pick{width:38px;height:38px;font-size:18px;flex-basis:38px;cursor:pointer;opacity:.55;transition:.15s}
+.avatar-pick .av.pick.on{opacity:1;box-shadow:0 0 0 2px var(--gold);transform:scale(1.08)}
+.btn-ghost{padding:10px 18px;border-radius:10px;border:1px solid rgba(232,201,135,.3);background:transparent;color:var(--dim);font-size:13px;cursor:pointer;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<canvas id="webgl"></canvas>
+<div class="vignette"></div>
+<div id="flash"></div>
+
+<!-- 开始界面 -->
+<div id="menu" class="screen show">
+  <div class="menu-top">
+    <div class="logo">
+      <div class="logo-sub serif">INAZUMA · FESTIVAL RUN</div>
+      <h1 class="serif">稻妻<span>·</span>烟火疾行</h1>
+      <div class="logo-rule"></div>
+      <!--div class="logo-tag">三 车 道 · 摩 拉 · 无 尽 奔 跑</div-->
+    </div>
+    <div class="menu-right">
+      <button id="btnAccount" class="acc-btn"><span class="acc-name">登录 / 注册</span></button>
+      <div class="best-chip">最佳 <b id="menuBest">0</b></div>
+      <button id="btnBoard" class="board-btn">排 行 榜</button>
+    </div>
+  </div>
+
+  <div class="menu-bottom">
+    <button id="btnStart" class="primary">开 始 奔 跑</button>
+    <div class="hint-row">
+      <span><b>滑动</b> 转向</span>
+      <span><b>上滑</b> 跳跃</span>
+      <span><b>下滑</b> 滑铲</span>
+      <span><b>高台</b> 可跳上</span>
+    </div>
+    <div class="menu-foot">
+      <span>非官方同人习作 · 禁止商用</span>
+      <button id="btnCredit" class="credit-link" aria-label="模型来源与鸣谢">模型来源 · 鸣谢 ›</button>
+    </div>
+  </div>
+</div>
+
+<!-- 游戏 HUD -->
+<div id="hud" class="screen">
+  <div class="hud-top">
+    <div class="stat"><span class="coin-dot"></span><b id="orbCount">0</b></div>
+    <div class="stat dist"><b id="distCount">0</b><span>m</span></div>
+    <button id="btnPause" class="icon-btn" aria-label="暂停">❚❚</button>
+  </div>
+</div>
+<button id="btnSound" class="icon-btn" aria-label="声音">♪</button>
+
+<div class="alert" id="alert">九条追上来了！</div>
+<div class="magnet-chip" id="magnetChip">吸铁石 <b id="magnetTime">7.0s</b></div>
+<div class="magnet-chip" id="moraChip" style="top:calc(96px + env(safe-area-inset-top))">双倍摩拉 <b id="moraTime">9.0s</b></div>
+<div class="magnet-chip" id="dashChip" style="top:calc(130px + env(safe-area-inset-top))">疾风冲刺 <b id="dashTime">5.0s</b></div>
+<div class="watermark">小宵喵</div>
+
+<div class="power-wrap" id="powerWrap">
+  <div class="power-label"><span id="powerName">烟花护符</span><span id="powerTime">6.0s</span></div>
+  <div class="power-track"><div class="power-fill" id="powerFill"></div></div>
+</div>
+
+<div class="swipe-hint" id="swipeHint">
+  ← → 转向　↑ 跳跃　↓ 滑铲
+  <span class="keys">键盘：← → / ↑ / ↓ · 空格跳跃 · Esc 暂停</span>
+</div>
+
+<!-- 结算 -->
+<div id="over" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif" id="overKicker">JOURNEY ENDED</div>
+    <h2 class="serif" id="overTitle">旅程暂告一段落</h2>
+    <div class="reason" id="overReason"></div>
+    <div class="result-grid">
+      <div><span>距离</span><b id="overDist">0</b></div>
+      <div><span>摩拉</span><b id="overOrb">0</b></div>
+      <div class="score"><span>总分</span><b id="overScore">0</b></div>
+    </div>
+    <div class="record-line" id="recordLine">◆ 新 纪 录 ◆</div>
+    <div class="panel-actions">
+      <button id="btnChange" class="btn-ghost">返回主界面</button>
+      <button id="btnAgain" class="btn-solid">再来一次</button>
+    </div>
+  </div>
+</div>
+
+<!-- 排行榜 -->
+<div id="board" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif">LEADERBOARD</div>
+    <h2 class="serif">排行榜 · 全服公开</h2>
+    <div class="board-tabs"><button id="tabSpeed" class="on">疾行榜 · 最远距离</button><button id="tabMora">财富榜 · 累计摩拉</button></div>
+    <div class="board-list" id="boardList"></div>
+    <div class="panel-actions">
+      <button id="btnBoardClose" class="btn-solid">关 闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录 / 注册 -->
+<div id="auth" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif">ACCOUNT</div>
+    <h2 class="serif" id="authTitle">手机号登录</h2>
+    <div class="form">
+      <input id="authPhone" type="tel" maxlength="11" inputmode="numeric" placeholder="手机号" autocomplete="tel">
+      <input id="authPass" type="password" maxlength="32" placeholder="密码（至少 6 位）" autocomplete="current-password">
+      <div id="nickRow"><input id="authNick" type="text" maxlength="12" placeholder="昵称（可留空）"></div>
+    </div>
+    <div class="form-msg" id="authMsg"></div>
+    <div class="panel-actions">
+      <button id="authClose" class="btn-ghost">取 消</button>
+      <button id="btnAuthGo" class="btn-solid">登 录</button>
+    </div>
+    <button id="authSwitch" class="credit-link" style="margin-top:10px">没有账号？立即注册</button>
+  </div>
+</div>
+
+<!-- 个人资料 -->
+<div id="profile" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif">PROFILE</div>
+    <h2 class="serif">我的账号</h2>
+    <div class="prof-phone" id="profPhone"></div>
+    <div class="avatar-pick" id="avatarPick"></div>
+    <div class="form"><input id="profNick" type="text" maxlength="12" placeholder="昵称"></div>
+    <div class="prof-stats" id="profStats"></div>
+    <div class="form-msg" id="profMsg"></div>
+    <div class="panel-actions">
+      <button id="btnLogout" class="btn-ghost">退出登录</button>
+      <button id="btnProfileSave" class="btn-solid">保存资料</button>
+    </div>
+    <button id="profileClose" class="credit-link" style="margin-top:10px">关 闭</button>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div id="pause" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif">PAUSED</div>
+    <h2 class="serif">暂歇片刻</h2>
+    <div class="reason">稻妻的雷声仍在远处低鸣</div>
+    <div class="panel-actions" style="margin-top:24px">
+      <button id="btnHome" class="btn-ghost">返回主界面</button>
+      <button id="btnResume" class="btn-solid">继续奔跑</button>
+    </div>
+  </div>
+</div>
+
+<div id="credit" class="modal">
+  <div class="panel">
+    <div class="panel-kicker serif">CREDITS</div>
+    <h2 class="serif">模型来源 · 鸣谢</h2>
+    <div class="credit-list">
+      <div class="credit-row"><span>角色版权</span><b>miHoYo《原神》</b></div>
+      <div class="credit-row"><span>MMD 模型</span><b>观海（BiliBili：观海子）</b></div>
+      <div class="credit-row"><span>模型来源</span><a href="https://micreator.mihoyo.com/" target="_blank" rel="noopener noreferrer">B 站搜索「观海子」</a></div>
+      <div class="credit-row"><span>场景道具</span><b>本项目代码程序化建模</b></div>
+      <div class="credit-row"><span>音乐音效</span><b>WebAudio 实时合成</b></div>
+    </div>
+    <p class="credit-note">宵宫与九条裟罗的模型均由观海子制作，禁止二次配布、禁止商用；本作为非商业同人习作，与 miHoYo 无隶属关系。</p>
+    <div class="panel-actions">
+      <button id="btnCreditClose" class="btn-solid">关 闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="l-stage" aria-hidden="true">
+    <span class="l-rocket"></span>
+    <span class="l-core"></span>
+    <div class="l-burst">
+      <i style="--a:0deg"></i><i style="--a:30deg"></i><i style="--a:60deg"></i>
+      <i style="--a:90deg"></i><i style="--a:120deg"></i><i style="--a:150deg"></i>
+      <i style="--a:180deg"></i><i style="--a:210deg"></i><i style="--a:240deg"></i>
+      <i style="--a:270deg"></i><i style="--a:300deg"></i><i style="--a:330deg"></i>
+    </div>
+  </div>
+  <div class="l-title serif">稻 妻</div>
+  <div class="l-sub">宵 宫 正 在 点 燃 烟 花</div>
+  <div class="l-bar"><i></i></div>
+</div>
+<div id="fadeMask" class="fade-mask"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/mmdparser.js?v=8"></script>
+<script src="vendor/MMDToonShader.js?v=8"></script>
+<script src="vendor/TGALoader.js?v=8"></script>
+<script src="vendor/MMDLoader.js?v=8"></script>
+<script src="js/yoimiya-mmd.js?v=8"></script>
+<script src="js/models.js?v=8"></script>
+<script src="js/world.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/account.js?v=12"></script>
+</body>
+</html>
