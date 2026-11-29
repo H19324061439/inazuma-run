@@ -6,3 +6,6 @@ services:
     buildCommand: "node -v"
     startCommand: node server.js
     healthCheckPath: /api/leaderboard?type=speed
+    envVars:
+      - key: NODE_VERSION
+        value: 24.10.0

@@ -10,7 +10,14 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
-const { DatabaseSync } = require('node:sqlite');
+let DatabaseSync;
+try {
+  DatabaseSync = require('node:sqlite').DatabaseSync;
+} catch (e) {
+  console.error('当前 Node 版本不支持内置 sqlite（需要 Node 24 以上）。当前版本：' + process.version);
+  console.error('请升级 Node，或在平台上把 NODE_VERSION 设为 24.x 后重新部署。');
+  process.exit(1);
+}
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8080);
